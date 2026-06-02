@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="StoryGen AI – Upload an image and get a beautifully crafted story generated from it. Download your story as a PDF.">
+    <title>StoryGen AI – Image to Story</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<!-- Ambient background -->
+<div class="bg-mesh"></div>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<!-- Error toast -->
+<div class="error-toast" id="errorToast">
+    <span>⚠️</span>
+    <span id="errorMsg">Something went wrong. Please try again.</span>
+</div>
+
+<div class="app-wrapper">
+    <div class="container">
+
+        <!-- Header -->
+        <header class="header">
+            <div class="header-badge">
+                <span class="dot"></span>
+                AI-Powered Storytelling
+            </div>
+            <h1>Turn Images Into Stories</h1>
+            <p>Upload any image and our AI will craft a vivid, imaginative story inspired by it — then download it as a beautiful PDF.</p>
+        </header>
+
+        <!-- Upload + Genre Card -->
+        <div class="glass-card" id="inputCard">
+
+            <!-- Upload Zone -->
+            <div class="upload-section">
+                <div class="section-label" style="margin-top:0">📸 Your Image</div>
+                <label class="upload-label" for="fileInput" id="uploadLabel">
+                    <div class="upload-zone" id="uploadZone">
+
+                        <!-- Default empty state -->
+                        <div id="uploadEmpty">
+                            <div class="upload-icon">🖼️</div>
+                            <h3>Drag & Drop your image here</h3>
+                            <p>or <span class="highlight">click to browse</span> — JPG, PNG, WEBP supported</p>
+                        </div>
+
+                        <!-- Preview state -->
+                        <div id="imagePreviewContainer">
+                            <img id="previewImg" src="" alt="Uploaded image preview">
+                            <div class="image-name-tag" id="imageName"></div>
+                            <button class="change-image-btn" id="changeImgBtn" type="button">Change image</button>
+                        </div>
+
+                    </div>
+                </label>
+                <input type="file" id="fileInput" accept="image/*" hidden>
+            </div>
+
+            <div class="divider"></div>
+
+            <!-- Genre Selection -->
+            <div class="section-label">🎭 Story Genre</div>
+            <div class="genre-grid" id="genreGrid">
+                <div class="genre-card active" data-genre="cinematic">
+                    <span class="genre-emoji">🎬</span>
+                    <span class="genre-name">Cinematic</span>
+                </div>
+                <div class="genre-card" data-genre="thriller">
+                    <span class="genre-emoji">🔪</span>
+                    <span class="genre-name">Thriller</span>
+                </div>
+                <div class="genre-card" data-genre="romantic">
+                    <span class="genre-emoji">💞</span>
+                    <span class="genre-name">Romantic</span>
+                </div>
+                <div class="genre-card" data-genre="children">
+                    <span class="genre-emoji">🧸</span>
+                    <span class="genre-name">Children's</span>
+                </div>
+                <div class="genre-card" data-genre="motivational">
+                    <span class="genre-emoji">🌟</span>
+                    <span class="genre-name">Motivational</span>
+                </div>
+                <div class="genre-card" data-genre="dark fantasy">
+                    <span class="genre-emoji">🐉</span>
+                    <span class="genre-name">Dark Fantasy</span>
+                </div>
+            </div>
+
+            <!-- Generate Button -->
+            <button class="generate-btn" id="generateBtn" disabled>
+                <span class="btn-icon">✨</span> Generate My Story
+            </button>
+        </div>
+
+        <!-- Loader -->
+        <div class="glass-card loader-section" id="loaderSection">
+            <div class="loader-ring"></div>
+            <div class="loader-title">Crafting Your Story…</div>
+            <div class="loader-subtitle">Our AI is analyzing your image and weaving a tale. This may take 1–3 minutes.</div>
+            <div class="loader-steps">
+                <div class="step-pill active" id="step1"><span class="step-dot"></span>Analyzing image</div>
+                <div class="step-pill" id="step2"><span class="step-dot"></span>Generating captions</div>
+                <div class="step-pill" id="step3"><span class="step-dot"></span>Writing story</div>
+                <div class="step-pill" id="step4"><span class="step-dot"></span>Finalizing</div>
+            </div>
+        </div>
+
+        <!-- Story Output -->
+        <div class="glass-card story-section" id="storySection">
+            <div class="story-header">
+                <h2>Your Story</h2>
+                <div class="story-meta">
+                    <span class="genre-badge" id="genreBadge">cinematic</span>
+                    <span class="word-count" id="wordCount"></span>
+                </div>
+            </div>
+
+            <!-- Uploaded image + info -->
+            <div class="story-image-row" id="storyImageRow">
+                <img class="story-image-thumb" id="storyImageThumb" src="" alt="Story source image">
+                <div class="story-image-info">
+                    <h4>Story inspired by your image</h4>
+                    <p id="storyImageCaption">The AI analyzed the visual elements in your photo and crafted this story based on what it sees.</p>
+                </div>
+            </div>
+
+            <!-- The generated story text -->
+            <div class="story-body" id="storyBody"></div>
+
+            <!-- Actions -->
+            <div class="download-area">
+                <button class="download-btn" id="downloadBtn">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 16v-8m0 8l-3-3m3 3l3-3M4 20h16"/>
+                    </svg>
+                    Download as PDF
+                </button>
+                <button class="regenerate-btn" id="regenerateBtn">
+                    🔄 Generate Again
+                </button>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // ── State ──────────────────────────────────────────────────────────────
+    let selectedFile = null;
+    let selectedGenre = 'cinematic';
+    let currentStory = '';
+    let stepTimer = null;
+
+    // ── DOM Refs ───────────────────────────────────────────────────────────
+    const fileInput        = document.getElementById('fileInput');
+    const uploadZone       = document.getElementById('uploadZone');
+    const uploadEmpty      = document.getElementById('uploadEmpty');
+    const imagePreviewCont = document.getElementById('imagePreviewContainer');
+    const previewImg       = document.getElementById('previewImg');
+    const imageName        = document.getElementById('imageName');
+    const changeImgBtn     = document.getElementById('changeImgBtn');
+    const generateBtn      = document.getElementById('generateBtn');
+    const loaderSection    = document.getElementById('loaderSection');
+    const storySection     = document.getElementById('storySection');
+    const storyBody        = document.getElementById('storyBody');
+    const downloadBtn      = document.getElementById('downloadBtn');
+    const regenerateBtn    = document.getElementById('regenerateBtn');
+    const genreBadge       = document.getElementById('genreBadge');
+    const wordCount        = document.getElementById('wordCount');
+    const storyImageThumb  = document.getElementById('storyImageThumb');
+    const errorToast       = document.getElementById('errorToast');
+    const errorMsg         = document.getElementById('errorMsg');
+
+    // ── Genre cards ────────────────────────────────────────────────────────
+    document.querySelectorAll('.genre-card').forEach(card => {
+        card.addEventListener('click', () => {
+            document.querySelectorAll('.genre-card').forEach(c => c.classList.remove('active'));
+            card.classList.add('active');
+            selectedGenre = card.dataset.genre;
+        });
+    });
+
+    // ── File handling ──────────────────────────────────────────────────────
+    function setImage(file) {
+        if (!file || !file.type.startsWith('image/')) {
+            showError('Please upload a valid image file (JPG, PNG, WEBP).');
+            return;
+        }
+        selectedFile = file;
+        const reader = new FileReader();
+        reader.onload = e => {
+            previewImg.src = e.target.result;
+            storyImageThumb.src = e.target.result;
+            imageName.textContent = file.name.length > 35 ? file.name.slice(0, 32) + '…' : file.name;
+            uploadEmpty.style.display = 'none';
+            imagePreviewCont.classList.add('visible');
+            uploadZone.classList.add('has-image');
+            generateBtn.disabled = false;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    fileInput.addEventListener('change', () => {
+        if (fileInput.files[0]) setImage(fileInput.files[0]);
+    });
+
+    changeImgBtn.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        fileInput.value = '';
+        fileInput.click();
+    });
+
+    // Drag & Drop
+    uploadZone.addEventListener('dragover', e => {
+        e.preventDefault();
+        uploadZone.classList.add('dragging');
+    });
+    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragging'));
+    uploadZone.addEventListener('drop', e => {
+        e.preventDefault();
+        uploadZone.classList.remove('dragging');
+        const f = e.dataTransfer.files[0];
+        if (f) { fileInput.files = e.dataTransfer.files; setImage(f); }
+    });
+
+    // ── Loader step animation ──────────────────────────────────────────────
+    const steps = ['step1','step2','step3','step4'];
+    let stepIndex = 0;
+
+    function startStepAnimation() {
+        stepIndex = 0;
+        steps.forEach(s => {
+            document.getElementById(s).className = 'step-pill';
+        });
+        document.getElementById(steps[0]).classList.add('active');
+
+        stepTimer = setInterval(() => {
+            if (stepIndex < steps.length - 1) {
+                document.getElementById(steps[stepIndex]).classList.remove('active');
+                document.getElementById(steps[stepIndex]).classList.add('done');
+                stepIndex++;
+                document.getElementById(steps[stepIndex]).classList.add('active');
+            }
+        }, 28000 / steps.length); // spread across ~28s
+    }
+
+    function stopStepAnimation() {
+        clearInterval(stepTimer);
+        steps.forEach(s => {
+            document.getElementById(s).classList.remove('active');
+            document.getElementById(s).classList.add('done');
+        });
+    }
+
+    // ── Typewriter effect ──────────────────────────────────────────────────
+    function typewriterEffect(container, text, onDone) {
+        container.innerHTML = '';
+        const cursor = document.createElement('span');
+        cursor.className = 'cursor';
+        container.appendChild(cursor);
+
+        let i = 0;
+        const speed = text.length > 800 ? 8 : 18; // ms per char
+        const chunkSize = text.length > 800 ? 4 : 1;
+
+        const interval = setInterval(() => {
+            if (i < text.length) {
+                cursor.insertAdjacentText('beforebegin', text.slice(i, i + chunkSize));
+                i += chunkSize;
+            } else {
+                clearInterval(interval);
+                cursor.remove();
+                if (onDone) onDone();
+            }
+        }, speed);
+    }
+
+    // ── Generate ───────────────────────────────────────────────────────────
+    generateBtn.addEventListener('click', generateStory);
+    regenerateBtn.addEventListener('click', generateStory);
+
+    async function generateStory() {
+        if (!selectedFile) { showError('Please upload an image first.'); return; }
+
+        // UI state
+        document.getElementById('inputCard').style.display = 'none';
+        storySection.classList.remove('visible');
+        loaderSection.classList.add('visible');
+        startStepAnimation();
+
+        try {
+            const formData = new FormData();
+            formData.append('files', selectedFile);
+            formData.append('genre', selectedGenre);
+
+            const res = await fetch('/generate/', { method: 'POST', body: formData });
+            if (!res.ok) throw new Error(`Server error ${res.status}`);
+            const data = await res.json();
+
+            currentStory = data.story || '';
+            if (!currentStory) throw new Error('Empty story returned');
+
+            stopStepAnimation();
+            loaderSection.classList.remove('visible');
+
+            // Update meta
+            genreBadge.textContent = selectedGenre;
+            const wc = currentStory.split(/\s+/).filter(Boolean).length;
+            wordCount.textContent = `${wc} words`;
+
+            // Show story with typewriter
+            storySection.classList.add('visible');
+            typewriterEffect(storyBody, currentStory);
+
+        } catch (err) {
+            stopStepAnimation();
+            loaderSection.classList.remove('visible');
+            document.getElementById('inputCard').style.display = '';
+            showError('Story generation failed. Please try again. (' + err.message + ')');
+        }
+    }
+
+    // ── PDF Download ───────────────────────────────────────────────────────
+    downloadBtn.addEventListener('click', async () => {
+        if (!currentStory) return;
+
+        downloadBtn.disabled = true;
+        downloadBtn.innerHTML = `
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;animation:spin 1s linear infinite">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 0116 0" />
+            </svg>
+            Generating PDF…`;
+
+        try {
+            const res = await fetch('/download-pdf/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ story: currentStory, genre: selectedGenre })
+            });
+            if (!res.ok) throw new Error('PDF generation failed');
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `story-${selectedGenre.replace(' ','-')}.pdf`;
+            a.click();
+            URL.revokeObjectURL(url);
+        } catch (err) {
+            showError('Could not generate PDF. Please try again.');
+        } finally {
+            downloadBtn.disabled = false;
+            downloadBtn.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 16v-8m0 8l-3-3m3 3l3-3M4 20h16"/>
+                </svg>
+                Download as PDF`;
+        }
+    });
+
+    // Regenerate = show input card again
+    regenerateBtn.addEventListener('click', () => {
+        storySection.classList.remove('visible');
+        document.getElementById('inputCard').style.display = '';
+    });
+
+    // ── Error Toast ────────────────────────────────────────────────────────
+    let errorHideTimer;
+    function showError(msg) {
+        errorMsg.textContent = msg;
+        errorToast.classList.add('show');
+        clearTimeout(errorHideTimer);
+        errorHideTimer = setTimeout(() => errorToast.classList.remove('show'), 5000);
+    }
+</script>
+
+</body>
+</html>
